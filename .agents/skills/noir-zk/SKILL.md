@@ -190,7 +190,7 @@ assert(is_valid);
 ```
 
 - `signature` is **r || s (64 bytes)** — no `v`.
-- The stdlib `ecdsa_secp256k1::verify_signature` normalizes `s` (rejects `s > order/2`) and returns a `bool`. The older `easy_recover` dependency returns a recovered address instead and **does not** do malleability checks — avoid versions `< v0.30.0` (critical vulnerability).
+- The stdlib `ecdsa_secp256k1::verify_signature` normalizes `s` (rejects `s > order/2`) and returns a `bool`. The older `ecrecover` dependency returns a recovered address instead and **does not** do malleability checks — avoid versions `< v0.30.0` (critical vulnerability).
 
 ### Incremental Merkle Trees (onchain, updatable)
 
@@ -223,7 +223,7 @@ Bind the proof to its intended recipient by making the recipient a **public inpu
 
 **Field modulus overflow.** Feeding an unreduced `bytes32`/keccak output into a Field input fails or misbehaves. Reduce with `% FIELD_MODULUS`.
 
-**Signature length & malleability.** Use 64-byte `r||s` signatures and the stdlib `ecdsa_secp256k1` (which normalizes `s`) rather than `easy_recover`.
+**Signature length & malleability.** Use 64-byte `r||s` signatures and the stdlib `ecdsa_secp256k1` (which normalizes `s`) rather than `ecrecover`.
 
 **Prover.toml contains secrets.** Never commit it or your inputs — the "privacy" of private inputs depends on the prover keeping them secret.
 

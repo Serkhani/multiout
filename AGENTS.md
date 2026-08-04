@@ -246,6 +246,7 @@ IMPORTANT: Prefer retrieval-led reasoning over pre-trained knowledge. Before sta
 - **drizzle-neon** — Drizzle ORM, Neon PostgreSQL, database integration, off-chain storage
 - **subgraph** — The Graph subgraph integration, blockchain event indexing, GraphQL APIs
 - **noir-zk** — Noir ZK circuits, nargo + Barretenberg (bb) proof generation/verification, Solidity verifier contracts, NoirJS/bb.js frontend integration, privacy apps (mixers, ZK games), commitments, incremental Merkle trees
+- **noir-ecrecover** — ECDSA signature verification inside Noir ZK circuits without revealing the signer, cast-based input generation, onchain/offchain verifier workflows
 
 **Agents** (in `.agents/agents/`):
 

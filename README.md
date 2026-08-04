@@ -1,83 +1,188 @@
-# 🏗 Scaffold-ETH 2
+# 🌊 zk-Mixer MVP on Scaffold-ETH 2
 
 <h4 align="center">
-  <a href="https://docs.scaffoldeth.io">Documentation</a> |
-  <a href="https://scaffoldeth.io">Website</a>
+  Fixed-Denomination (1 ETH) Shielded Pool powered by Noir ZK & Barretenberg UltraHonk
 </h4>
 
-🧪 An open-source, up-to-date toolkit for building decentralized applications (dapps) on the Ethereum blockchain. It's designed to make it easier for developers to create and deploy smart contracts and build user interfaces that interact with those contracts.
+zk-Mixer MVP is a fixed-denomination shielded pool on EVM chains. A single ZK circuit and contract pair support two operations on a shielded note: **split** (1 note → 2 new shielded notes, 0.5 ETH each, internal split with no ETH moving on-chain) and **withdraw** (pay an external recipient + optional relayer fee). 
 
-> [!NOTE]
-> 🤖 Scaffold-ETH 2 is AI-ready! It has everything agents need to build on Ethereum. Check `.agents/`, `.claude/`, `.opencode` or `.cursor/` for more info.
+Unlike traditional fixed deposit-and-withdraw mixers, zk-Mixer allows a deposit to be internally split into vouchers claimed independently at different times by different recipients — while maintaining a fixed-denomination anonymity set.
 
-⚙️ Built using NextJS, RainbowKit, Foundry, Wagmi, Viem, and Typescript.
+---
 
-- ✅ **Contract Hot Reload**: Your frontend auto-adapts to your smart contract as you edit it.
-- 🪝 **[Custom hooks](https://docs.scaffoldeth.io/hooks/)**: Collection of React hooks wrapper around [wagmi](https://wagmi.sh/) to simplify interactions with smart contracts with typescript autocompletion.
-- 🧱 [**Components**](https://docs.scaffoldeth.io/components/): Collection of common web3 components to quickly build your frontend.
-- 🔥 **Burner Wallet & Local Faucet**: Quickly test your application with a burner wallet and local faucet.
-- 🔐 **Integration with Wallet Providers**: Connect to different wallet providers and interact with the Ethereum network.
-
-![Debug Contracts tab](https://github.com/scaffold-eth/scaffold-eth-2/assets/55535804/b237af0c-5027-4849-a5c1-2e31495cccb1)
-
-## Requirements
-
-Before you begin, you need to install the following tools:
-
-- [Node (>= v20.18.3)](https://nodejs.org/en/download/)
-- Yarn ([v1](https://classic.yarnpkg.com/en/docs/install/) or [v2+](https://yarnpkg.com/getting-started/install))
-- [Git](https://git-scm.com/downloads)
-
-## Quickstart
-
-To get started with Scaffold-ETH 2, follow the steps below:
-
-1. Install dependencies if it was skipped in CLI:
+## 🏗 Architecture & Spec
 
 ```
-cd my-dapp-example
+packages/
+  circuits/
+    Nargo.toml
+    src/main.nr                  # Noir ZK circuit (ownership, Merkle membership, u64 range checks, output commitments)
+    scripts/generate_inputs.mjs  # Computes Poseidon2 values & Prover.toml inputs via Barretenberg
+  foundry/
+    contracts/
+      HonkVerifier.sol           # Generated Barretenberg UltraHonk EVM verifier contract
+      MerkleTreeWithHistory.sol  # Incremental tree with root history window
+      MixerPool.sol              # 1 ETH pool executing ZK proofs & payouts (with ReentrancyGuard)
+    script/
+      DeployMixerPool.s.sol      # Deployment script exporting ABIs to nextjs
+  nextjs/
+    app/mixer/
+      page.tsx                   # Interactive Mixer UI with wallet, deposit, split & withdraw panels
+      utils/poseidon.ts          # Client-side Poseidon2 field arithmetic using @aztec/bb.js
+      utils/proofGenerator.ts    # Client-side UltraHonk ZK proof generation via NoirJS + WASM
+```
+
+- **Single Fixed Denomination (1 ETH)**: Prevents subset-sum fingerprinting attacks.
+- **Circuit Conservation**: Enforces `in_value == out_value_1 + out_value_2 + external_amount + relayer_fee` with Noir `u64` range checks.
+- **Nullifier Binding**: Nullifier is bound to `Poseidon2(priv_key, leaf_commitment)` to prevent double-spending even across tree restructurings.
+- **Real Proof Verification**: Client-side WASM proof generation (`@noir-lang/noir_js` & `@aztec/bb.js`) verified on-chain by `HonkVerifier.sol`.
+
+---
+
+## ⚙️ Requirements
+
+Before you begin, ensure you have installed:
+
+- [Node.js (>= v20.18.3)](https://nodejs.org/en/download/)
+- [Yarn (v1 or v2+)](https://classic.yarnpkg.com/en/docs/install/)
+- [Git](https://git-scm.com/downloads)
+- *(Optional for circuit modification)* [Nargo (`v1.0.0-beta.3`)](https://noir-lang.org/docs/getting_started/installation) and [Barretenberg (`v0.82.2`)](https://github.com/AztecProtocol/barretenberg)
+
+---
+
+## 🚀 Quickstart — Running Locally
+
+### 1. Install Dependencies
+
+```bash
 yarn install
 ```
 
-2. Run a local network in the first terminal:
+### 2. Start Local Anvil Blockchain (Terminal 1)
 
-```
+```bash
 yarn chain
 ```
 
-This command starts a local Ethereum network using Foundry. The network runs on your local machine and can be used for testing and development. You can customize the network configuration in `packages/foundry/foundry.toml`.
+This starts a local Ethereum test node using Foundry on `http://127.0.0.1:8545`.
 
-3. On a second terminal, deploy the test contract:
+### 3. Deploy Contracts to Local Network (Terminal 2)
 
+```bash
+yarn deploy --file DeployMixerPool.s.sol
 ```
-yarn deploy
-```
 
-This command deploys a test smart contract to the local network. The contract is located in `packages/foundry/contracts` and can be modified to suit your needs. The `yarn deploy` command uses the deploy script located in `packages/foundry/script` to deploy the contract to the network. You can also customize the deploy script.
+This deploys `HonkVerifier` and `MixerPool` to Anvil, saving deployment addresses and ABIs automatically into `packages/nextjs/contracts/deployedContracts.ts`.
 
-4. On a third terminal, start your NextJS app:
+### 4. Start Next.js Frontend (Terminal 3)
 
-```
+```bash
 yarn start
 ```
 
-Visit your app on: `http://localhost:3000`. You can interact with your smart contract using the `Debug Contracts` page. You can tweak the app config in `packages/nextjs/scaffold.config.ts`.
+Open `http://localhost:3000/mixer` (or click **🌊 Mixer** in the header).
 
-Run smart contract test with `yarn foundry:test`
+---
 
-- Edit your smart contracts in `packages/foundry/contracts`
-- Edit your frontend homepage at `packages/nextjs/app/page.tsx`. For guidance on [routing](https://nextjs.org/docs/app/building-your-application/routing/defining-routes) and configuring [pages/layouts](https://nextjs.org/docs/app/building-your-application/routing/pages-and-layouts) checkout the Next.js documentation.
-- Edit your deployment scripts in `packages/foundry/script`
+## 🧪 Testing
 
+### Smart Contract & On-Chain ZK Proof Tests
 
-## Documentation
+Run the Foundry test suite (includes on-chain EVM verification of real Barretenberg proofs):
 
-Visit our [docs](https://docs.scaffoldeth.io) to learn how to start building with Scaffold-ETH 2.
+```bash
+yarn foundry:test
+```
 
-To know more about its features, check out our [website](https://scaffoldeth.io).
+### Type Checking
 
-## Contributing to Scaffold-ETH 2
+```bash
+yarn next:check-types
+```
 
-We welcome contributions to Scaffold-ETH 2!
+---
 
-Please see [CONTRIBUTING.MD](https://github.com/scaffold-eth/scaffold-eth-2/blob/main/CONTRIBUTING.md) for more information and guidelines for contributing to Scaffold-ETH 2.
+## 🛠 Circuit Compilation & Proof Pipeline (Optional)
+
+If you modify `packages/circuits/src/main.nr` and want to re-compile the circuit and generate a new verifier:
+
+```bash
+# 1. Install Nargo (v1.0.0-beta.3) & bb (v0.82.2)
+curl -L https://raw.githubusercontent.com/noir-lang/noirup/main/install | bash
+noirup -v 1.0.0-beta.3
+
+curl -L https://raw.githubusercontent.com/AztecProtocol/barretenberg/master/bbup/install | bash
+bbup -v 0.82.2
+
+# 2. Generate inputs & solve witness
+cd packages/circuits/scripts && node generate_inputs.mjs
+cd packages/circuits && nargo execute
+
+# 3. Generate UltraHonk proof and Solidity Verifier contract
+mkdir -p target/vk_keccak
+bb write_vk --oracle_hash keccak -b target/voucher_mixer.json -o target/vk_keccak
+bb write_solidity_verifier -k target/vk_keccak/vk -o target/HonkVerifier.sol
+
+# 4. Update Solidity contracts
+cp target/HonkVerifier.sol ../foundry/contracts/HonkVerifier.sol
+```
+
+---
+
+## 🌐 Deploying to Live Networks & Vercel
+
+### Step 1: Deploy Smart Contracts to Live Testnet / Mainnet
+
+1. Configure deployer key in `packages/foundry/.env`:
+   ```bash
+   # Generate a new deployer address
+   yarn generate
+   # or import an existing private key
+   yarn account:import
+   ```
+2. Fund your deployer address with native tokens (e.g., Base Sepolia ETH, Sepolia ETH, or Arbitrum Sepolia ETH).
+3. Deploy contract to target network:
+   ```bash
+   yarn deploy --file DeployMixerPool.s.sol --network baseSepolia
+   ```
+   *(Supported networks: `sepolia`, `baseSepolia`, `arbitrumSepolia`, `optimismSepolia`, `polygon`, `mainnet`, `base`)*
+
+### Step 2: Configure Next.js Target Network
+
+In `packages/nextjs/scaffold.config.ts`, set `targetNetworks`:
+
+```typescript
+const scaffoldConfig = {
+  targetNetworks: [chains.baseSepolia],
+  // ...
+} as const;
+```
+
+### Step 3: Deploy Frontend to Vercel
+
+#### Method A: Vercel CLI (Quick Deploy)
+
+```bash
+yarn vercel:yolo --prod
+```
+
+#### Method B: Vercel Dashboard / GitHub Integration
+
+1. Push your repository to GitHub.
+2. Log into [Vercel Dashboard](https://vercel.com) and click **Add New Project**.
+3. Import your GitHub repository.
+4. Set **Root Directory**: `packages/nextjs`
+5. Configure Build & Development Settings:
+   - **Framework Preset**: Next.js
+   - **Build Command**: `yarn build`
+   - **Install Command**: `yarn install`
+6. Add Environment Variables (optional, in Vercel Project Settings):
+   - `NEXT_PUBLIC_ALCHEMY_API_KEY` (your Alchemy API key)
+   - `NEXT_PUBLIC_WALLET_CONNECT_PROJECT_ID` (your WalletConnect ID)
+7. Click **Deploy**.
+
+---
+
+## 📜 License
+
+MIT License. Built on [Scaffold-ETH 2](https://github.com/scaffold-eth/scaffold-eth-2).

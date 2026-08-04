@@ -77,3 +77,34 @@ export function truncateHex(hex: string, chars = 6): string {
   if (!hex || hex.length <= chars * 2 + 2) return hex || "";
   return `${hex.slice(0, chars + 2)}...${hex.slice(-chars)}`;
 }
+
+export type ParsedNoteString = {
+  privKey: `0x${string}`;
+  blinding: `0x${string}`;
+  denomEth?: string;
+};
+
+/**
+ * Parses a secret note string in the format:
+ * tornado-eth-<denom>-<privKey>-<blinding>
+ */
+export function parseNoteString(noteStr: string): ParsedNoteString | null {
+  const trimmed = noteStr.trim();
+  if (!trimmed) return null;
+
+  const parts = trimmed.split("-");
+  if (parts.length >= 5 && parts[0] === "tornado" && parts[1] === "eth") {
+    const denomEth = parts[2];
+    const privKey = parts[3] as `0x${string}`;
+    const blinding = parts[4] as `0x${string}`;
+    if (privKey.startsWith("0x") && blinding.startsWith("0x")) {
+      return { privKey, blinding, denomEth };
+    }
+  }
+
+  if (parts.length === 2 && parts[0].startsWith("0x") && parts[1].startsWith("0x")) {
+    return { privKey: parts[0] as `0x${string}`, blinding: parts[1] as `0x${string}` };
+  }
+
+  return null;
+}

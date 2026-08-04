@@ -8,8 +8,10 @@ import {
   type NoteSecret,
   formatEth,
   generateNoteAsync,
+  parseNoteString,
   truncateHex,
 } from "./utils/noteHelpers";
+import { computeNullifierHash, noteCommitment, pubkeyFromPrivKey } from "./utils/poseidon";
 import { generateMixerProof } from "./utils/proofGenerator";
 import type { NextPage } from "next";
 import { formatEther, isAddress, parseEther } from "viem";
@@ -30,7 +32,23 @@ import {
   XMarkIcon,
 } from "@heroicons/react/24/outline";
 import { useScaffoldReadContract, useScaffoldWriteContract } from "~~/hooks/scaffold-eth";
-import { notification } from "~~/utils/scaffold-eth";
+import { getParsedError, notification } from "~~/utils/scaffold-eth";
+
+/** Helper to handle transaction errors cleanly, recognizing user rejection */
+function handleTransactionError(err: unknown, actionName: string) {
+  const parsed = getParsedError(err);
+  const lower = parsed.toLowerCase();
+  if (
+    lower.includes("user rejected") ||
+    lower.includes("user denied") ||
+    lower.includes("rejected the request") ||
+    lower.includes("userrejectedrequest")
+  ) {
+    notification.info(`${actionName} transaction canceled: Request was rejected in wallet.`);
+  } else {
+    notification.error(`${actionName} failed: ${parsed}`);
+  }
+}
 
 // Helper to download note as a .txt file (Tornado Cash signature feature)
 function downloadNoteFile(note: NoteSecret) {
@@ -90,7 +108,7 @@ function PoolStatusHeader() {
           <LockClosedIcon className="w-3.5 h-3.5 text-primary" />
         </div>
         <div className="text-xl font-bold font-mono text-primary mt-1">
-          {denomination ? `${formatEther(denomination)} ETH` : "1 ETH"}
+          {denomination ? `${formatEther(denomination)} ETH` : "0.001 ETH"}
         </div>
         <div className="text-[10px] text-base-content/40 mt-1">Fixed Anonymity Set</div>
       </div>
@@ -138,7 +156,7 @@ function BackupNoteModal({ note, onClose }: { note: NoteSecret; onClose: () => v
   const [confirmed, setConfirmed] = useState(false);
 
   const copyNoteText = () => {
-    const text = `tornado-eth-1-${note.privKey}-${note.blinding}`;
+    const text = `tornado-eth-0.001-${note.privKey}-${note.blinding}`;
     navigator.clipboard.writeText(text).then(() => {
       setCopied(true);
       notification.success("Note key copied to clipboard!");
@@ -230,7 +248,7 @@ function BackupNoteModal({ note, onClose }: { note: NoteSecret; onClose: () => v
 // ─── Deposit Panel ────────────────────────────────────────────────────────────
 
 function DepositPanel({ onNoteCreated }: { onNoteCreated: (note: NoteSecret) => void }) {
-  const [selectedDenom, setSelectedDenom] = useState<string>("1.0");
+  const [selectedDenom, setSelectedDenom] = useState<string>("0.001");
   const [isPending, setIsPending] = useState(false);
   const [createdNote, setCreatedNote] = useState<NoteSecret | null>(null);
   const { address } = useAccount();
@@ -244,17 +262,17 @@ function DepositPanel({ onNoteCreated }: { onNoteCreated: (note: NoteSecret) => 
     }
     setIsPending(true);
     try {
-      const note = await generateNoteAsync(parseEther("1"), "deposit");
+      const note = await generateNoteAsync(parseEther("0.001"), "deposit");
       await writeContractAsync({
         functionName: "deposit",
         args: [note.commitment],
-        value: parseEther("1"),
+        value: parseEther("0.001"),
       });
       onNoteCreated(note);
       setCreatedNote(note);
       notification.success("Deposit submitted successfully!");
     } catch (err: unknown) {
-      notification.error(`Deposit failed: ${err instanceof Error ? err.message : String(err)}`);
+      handleTransactionError(err, "Deposit");
     } finally {
       setIsPending(false);
     }
@@ -269,10 +287,10 @@ function DepositPanel({ onNoteCreated }: { onNoteCreated: (note: NoteSecret) => 
         <label className="text-xs font-mono text-base-content/60 uppercase tracking-wider">Select Denomination</label>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {[
+            { amount: "0.001", label: "0.001 ETH", active: true, badge: "Active Pool" },
+            { amount: "0.01", label: "0.01 ETH", active: false, badge: "Soon" },
             { amount: "0.1", label: "0.1 ETH", active: false, badge: "Soon" },
-            { amount: "0.5", label: "0.5 ETH", active: false, badge: "Soon" },
-            { amount: "1.0", label: "1 ETH", active: true, badge: "Active Pool" },
-            { amount: "10.0", label: "10 ETH", active: false, badge: "Soon" },
+            { amount: "1.0", label: "1 ETH", active: false, badge: "Soon" },
           ].map(item => (
             <button
               key={item.amount}
@@ -303,7 +321,7 @@ function DepositPanel({ onNoteCreated }: { onNoteCreated: (note: NoteSecret) => 
           <span>Shielded Deposit Mechanics</span>
         </div>
         <p className="leading-relaxed">
-          Depositing 1 ETH generates a cryptographic commitment using <strong>Poseidon2 field hashing</strong>. The
+          Depositing 0.001 ETH generates a cryptographic commitment using <strong>Poseidon2 field hashing</strong>. The
           private note is stored strictly in your browser.
         </p>
       </div>
@@ -337,6 +355,11 @@ function DepositPanel({ onNoteCreated }: { onNoteCreated: (note: NoteSecret) => 
 
 function WithdrawPanel({ notes, onNoteSpent }: { notes: NoteSecret[]; onNoteSpent: (id: string) => void }) {
   const [selectedNoteId, setSelectedNoteId] = useState("");
+  const [manualNoteString, setManualNoteString] = useState("");
+  const [manualPrivKey, setManualPrivKey] = useState("");
+  const [manualBlinding, setManualBlinding] = useState("");
+  const [manualCommitment, setManualCommitment] = useState("");
+  const [manualValueEth, setManualValueEth] = useState("0.001");
   const [recipient, setRecipient] = useState("");
   const [relayerAddress, setRelayerAddress] = useState("");
   const [relayerFeeEth, setRelayerFeeEth] = useState("");
@@ -352,11 +375,65 @@ function WithdrawPanel({ notes, onNoteSpent }: { notes: NoteSecret[]; onNoteSpen
   const unspentNotes = notes.filter(n => !n.spent);
   const selectedNote = unspentNotes.find(n => n.id === selectedNoteId);
 
+  const fillInvalidNotePreset = () => {
+    setSelectedNoteId("manual");
+    setManualNoteString(
+      "tornado-eth-0.001-0x1111111111111111111111111111111111111111111111111111111111111111-0x2222222222222222222222222222222222222222222222222222222222222222",
+    );
+    setManualPrivKey("0x1111111111111111111111111111111111111111111111111111111111111111");
+    setManualBlinding("0x2222222222222222222222222222222222222222222222222222222222222222");
+    setManualCommitment("0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef");
+    setManualValueEth("0.001");
+    notification.info("Invalid note parameters populated! Click Withdraw to test on-chain revert.");
+  };
+
+  const handleNoteStringChange = (val: string) => {
+    setManualNoteString(val);
+    const parsed = parseNoteString(val);
+    if (parsed) {
+      setManualPrivKey(parsed.privKey);
+      setManualBlinding(parsed.blinding);
+      if (parsed.denomEth) setManualValueEth(parsed.denomEth);
+      notification.success("Successfully parsed secret note key!");
+    }
+  };
+
   const handleWithdraw = async () => {
-    if (!selectedNote) {
-      notification.error("Select a note to spend.");
+    const isManual = selectedNoteId === "manual";
+    if (!selectedNote && !isManual) {
+      notification.error("Select a note to spend or choose manual entry mode.");
       return;
     }
+
+    let privKey: `0x${string}`;
+    let blinding: `0x${string}`;
+    let commitment: `0x${string}`;
+    let nullifierHash: `0x${string}`;
+    let noteValueWei: bigint;
+    let leafIdx = 0;
+
+    if (selectedNote) {
+      privKey = selectedNote.privKey;
+      blinding = selectedNote.blinding;
+      commitment = selectedNote.commitment;
+      nullifierHash = selectedNote.nullifierHash;
+      noteValueWei = selectedNote.valueWei;
+      leafIdx = selectedNote.leafIndex ?? 0;
+    } else {
+      if (!manualPrivKey || !manualBlinding) {
+        notification.error("Enter a valid Private Key and Blinding Factor for manual mode.");
+        return;
+      }
+      privKey = manualPrivKey as `0x${string}`;
+      blinding = manualBlinding as `0x${string}`;
+      noteValueWei = parseEther(manualValueEth || "0.001");
+      const pubkey = await pubkeyFromPrivKey(privKey);
+      commitment = manualCommitment
+        ? (manualCommitment as `0x${string}`)
+        : await noteCommitment(noteValueWei, pubkey, blinding);
+      nullifierHash = await computeNullifierHash(privKey, commitment);
+    }
+
     if (!isAddress(recipient)) {
       notification.error("Enter a valid recipient address (0x...).");
       return;
@@ -378,7 +455,7 @@ function WithdrawPanel({ notes, onNoteSpent }: { notes: NoteSecret[]; onNoteSpen
       relayerAddr = relayerAddress as `0x${string}`;
     }
 
-    const externalAmount = selectedNote.valueWei - relayerFeeWei;
+    const externalAmount = noteValueWei - relayerFeeWei;
     if (externalAmount <= 0n) {
       notification.error("Relayer fee exceeds note value.");
       return;
@@ -388,12 +465,12 @@ function WithdrawPanel({ notes, onNoteSpent }: { notes: NoteSecret[]; onNoteSpen
     try {
       notification.info("Generating Barretenberg UltraHonk ZK proof client-side...");
 
-      const merkleProof = await computePoseidonMerkleProof(selectedNote.commitment, selectedNote.leafIndex ?? 0);
+      const merkleProof = await computePoseidonMerkleProof(commitment, leafIdx);
 
       const { proof } = await generateMixerProof({
-        privKey: selectedNote.privKey,
-        inValue: selectedNote.valueWei,
-        inBlinding: selectedNote.blinding,
+        privKey,
+        inValue: noteValueWei,
+        inBlinding: blinding,
         pathElements: merkleProof.pathElements,
         pathIndex: merkleProof.pathIndex,
         outPubkey1: "0x0000000000000000000000000000000000000000000000000000000000000000",
@@ -403,7 +480,7 @@ function WithdrawPanel({ notes, onNoteSpent }: { notes: NoteSecret[]; onNoteSpen
         outBlinding2: "0x0000000000000000000000000000000000000000000000000000000000000000",
         outValue2: 0n,
         root: merkleProof.root,
-        nullifierHash: selectedNote.nullifierHash,
+        nullifierHash,
         externalRecipient: recipient as `0x${string}`,
         externalAmount,
         relayerFee: relayerFeeWei,
@@ -416,7 +493,7 @@ function WithdrawPanel({ notes, onNoteSpent }: { notes: NoteSecret[]; onNoteSpen
         args: [
           proof,
           merkleProof.root,
-          selectedNote.nullifierHash,
+          nullifierHash,
           recipient as `0x${string}`,
           externalAmount,
           EMPTY_OUTPUT_COMMITMENT,
@@ -426,7 +503,9 @@ function WithdrawPanel({ notes, onNoteSpent }: { notes: NoteSecret[]; onNoteSpen
         ],
       });
 
-      onNoteSpent(selectedNote.id);
+      if (selectedNote) {
+        onNoteSpent(selectedNote.id);
+      }
       setSelectedNoteId("");
       setRecipient("");
       setRelayerFeeEth("");
@@ -435,7 +514,7 @@ function WithdrawPanel({ notes, onNoteSpent }: { notes: NoteSecret[]; onNoteSpen
         `Withdrawal verified on-chain! Sent ${formatEth(externalAmount)} to ${truncateHex(recipient)}.`,
       );
     } catch (err: unknown) {
-      notification.error(`Withdraw failed: ${err instanceof Error ? err.message : String(err)}`);
+      handleTransactionError(err, "Withdraw");
     } finally {
       setIsPending(false);
     }
@@ -445,7 +524,18 @@ function WithdrawPanel({ notes, onNoteSpent }: { notes: NoteSecret[]; onNoteSpen
     <div className="space-y-5">
       {/* Note Selector */}
       <div className="space-y-1.5">
-        <label className="text-xs font-mono text-base-content/60 uppercase tracking-wider">Select Note to Spend</label>
+        <div className="flex items-center justify-between">
+          <label className="text-xs font-mono text-base-content/60 uppercase tracking-wider">
+            Select Note to Spend
+          </label>
+          <button
+            type="button"
+            onClick={fillInvalidNotePreset}
+            className="text-[11px] font-mono text-warning hover:underline flex items-center gap-1"
+          >
+            🧪 Test Invalid Proof Flow
+          </button>
+        </div>
         <select
           id="withdraw-note-select"
           className="select select-bordered w-full font-mono text-xs bg-base-100 rounded-xl border-base-300 focus:border-primary"
@@ -453,6 +543,7 @@ function WithdrawPanel({ notes, onNoteSpent }: { notes: NoteSecret[]; onNoteSpen
           onChange={e => setSelectedNoteId(e.target.value)}
         >
           <option value="">— Select note from wallet —</option>
+          <option value="manual">✍️ Enter Custom / Manual Commitment or Note Key</option>
           {unspentNotes.map(n => (
             <option key={n.id} value={n.id}>
               {formatEth(n.valueWei)} — Nullifier: {truncateHex(n.nullifierHash, 8)} {n.label ? `(${n.label})` : ""}
@@ -460,6 +551,72 @@ function WithdrawPanel({ notes, onNoteSpent }: { notes: NoteSecret[]; onNoteSpen
           ))}
         </select>
       </div>
+
+      {/* Manual Input Fields when manual option selected */}
+      {selectedNoteId === "manual" && (
+        <div className="p-4 bg-base-200/60 rounded-2xl border border-warning/30 space-y-3 animate-fade-in">
+          <div className="text-xs font-mono font-bold text-warning flex items-center justify-between">
+            <span>Custom / Manual Note Entry Mode</span>
+            {parseNoteString(manualNoteString) && (
+              <span className="text-[10px] text-success font-sans px-2 py-0.5 rounded-full bg-success/20">
+                ✓ Auto-Parsed Secret Note
+              </span>
+            )}
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-[11px] font-mono text-base-content/70">
+              Full Secret Note String (`tornado-eth-1-0x...-0x...`)
+            </label>
+            <input
+              type="text"
+              className="input input-bordered input-sm font-mono text-xs w-full bg-base-100 rounded-xl text-primary"
+              placeholder="tornado-eth-1-0x...-0x..."
+              value={manualNoteString}
+              onChange={e => handleNoteStringChange(e.target.value)}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="space-y-1">
+              <label className="text-[11px] font-mono text-base-content/70">Private Key (`0x...` 32-byte hex)</label>
+              <input
+                type="text"
+                className="input input-bordered input-sm font-mono text-xs w-full bg-base-100 rounded-xl"
+                placeholder="0x..."
+                value={manualPrivKey}
+                onChange={e => setManualPrivKey(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-[11px] font-mono text-base-content/70">
+                Blinding Factor (`0x...` 32-byte hex)
+              </label>
+              <input
+                type="text"
+                className="input input-bordered input-sm font-mono text-xs w-full bg-base-100 rounded-xl"
+                placeholder="0x..."
+                value={manualBlinding}
+                onChange={e => setManualBlinding(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-[11px] font-mono text-base-content/70">
+              Custom Commitment (`0x...` optional override to test invalid proof)
+            </label>
+            <input
+              type="text"
+              className="input input-bordered input-sm font-mono text-xs w-full bg-base-100 rounded-xl"
+              placeholder="0x... (leave empty to compute automatically from keys)"
+              value={manualCommitment}
+              onChange={e => setManualCommitment(e.target.value)}
+            />
+          </div>
+        </div>
+      )}
 
       {/* Recipient Address */}
       <div className="space-y-1.5">
@@ -504,11 +661,13 @@ function WithdrawPanel({ notes, onNoteSpent }: { notes: NoteSecret[]; onNoteSpen
       </div>
 
       {/* Financial Summary Box */}
-      {selectedNote && recipient && (
+      {(selectedNote || (selectedNoteId === "manual" && manualPrivKey)) && isAddress(recipient) && (
         <div className="cyber-card-subtle rounded-2xl p-4 border border-base-300/80 space-y-2 text-xs font-mono">
           <div className="flex justify-between text-base-content/60">
             <span>Note Value:</span>
-            <span className="text-base-content font-bold">{formatEth(selectedNote.valueWei)}</span>
+            <span className="text-base-content font-bold">
+              {formatEth(selectedNote ? selectedNote.valueWei : parseEther(manualValueEth || "0.001"))}
+            </span>
           </div>
           <div className="flex justify-between text-base-content/60">
             <span>Relayer Fee:</span>
@@ -518,8 +677,11 @@ function WithdrawPanel({ notes, onNoteSpent }: { notes: NoteSecret[]; onNoteSpen
             <span className="text-base-content">Recipient Net Output:</span>
             <span className="text-success glow-mint-sm">
               {relayerFeeEth
-                ? formatEth(selectedNote.valueWei - parseEther(relayerFeeEth || "0"))
-                : formatEth(selectedNote.valueWei)}
+                ? formatEth(
+                    (selectedNote ? selectedNote.valueWei : parseEther(manualValueEth || "0.001")) -
+                      parseEther(relayerFeeEth || "0"),
+                  )
+                : formatEth(selectedNote ? selectedNote.valueWei : parseEther(manualValueEth || "0.001"))}
             </span>
           </div>
         </div>
@@ -530,7 +692,7 @@ function WithdrawPanel({ notes, onNoteSpent }: { notes: NoteSecret[]; onNoteSpen
         id="withdraw-btn"
         className={`btn btn-cyber-primary w-full py-4 text-base rounded-2xl ${isPending ? "loading" : ""}`}
         onClick={handleWithdraw}
-        disabled={isPending || !selectedNote || !isAddress(recipient)}
+        disabled={isPending || (!selectedNote && selectedNoteId !== "manual") || !isAddress(recipient)}
       >
         {isPending ? (
           <span className="flex items-center gap-2">
@@ -565,12 +727,12 @@ function SplitPanel({
 
   const { writeContractAsync } = useScaffoldWriteContract({ contractName: "MixerPool" });
 
-  const unspentNotes = notes.filter(n => !n.spent && n.valueWei === parseEther("1"));
+  const unspentNotes = notes.filter(n => !n.spent && n.valueWei === parseEther("0.001"));
   const selectedNote = unspentNotes.find(n => n.id === selectedNoteId);
 
   const handleSplit = async () => {
     if (!selectedNote) {
-      notification.error("Select a 1 ETH note to split.");
+      notification.error("Select a 0.001 ETH note to split.");
       return;
     }
     if (!lastRoot) {
@@ -580,8 +742,8 @@ function SplitPanel({
 
     setIsPending(true);
     try {
-      const out1 = await generateNoteAsync(parseEther("0.5"), "split out 1");
-      const out2 = await generateNoteAsync(parseEther("0.5"), "split out 2");
+      const out1 = await generateNoteAsync(parseEther("0.0005"), "split out 1");
+      const out2 = await generateNoteAsync(parseEther("0.0005"), "split out 2");
 
       notification.info("Generating ZK proof client-side (Barretenberg WASM)...");
 
@@ -626,9 +788,9 @@ function SplitPanel({
       onNoteSpent(selectedNote.id);
       onNotesCreated(out1, out2);
       setSelectedNoteId("");
-      notification.success("Split verified on-chain! Two 0.5 ETH notes saved to your wallet.");
+      notification.success("Split verified on-chain! Two 0.0005 ETH notes saved to your wallet.");
     } catch (err: unknown) {
-      notification.error(`Split failed: ${err instanceof Error ? err.message : String(err)}`);
+      handleTransactionError(err, "Split");
     } finally {
       setIsPending(false);
     }
@@ -638,7 +800,7 @@ function SplitPanel({
     <div className="space-y-5">
       <div className="space-y-1.5">
         <label className="text-xs font-mono text-base-content/60 uppercase tracking-wider">
-          Select 1 ETH Note to Split
+          Select 0.001 ETH Note to Split
         </label>
         <select
           id="split-note-select"
@@ -646,7 +808,7 @@ function SplitPanel({
           value={selectedNoteId}
           onChange={e => setSelectedNoteId(e.target.value)}
         >
-          <option value="">— Select a 1 ETH note —</option>
+          <option value="">— Select a 0.001 ETH note —</option>
           {unspentNotes.map(n => (
             <option key={n.id} value={n.id}>
               {truncateHex(n.nullifierHash, 8)} — {formatEth(n.valueWei)} {n.label ? `(${n.label})` : ""}

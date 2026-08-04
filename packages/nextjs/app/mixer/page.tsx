@@ -196,7 +196,7 @@ function BackupNoteModal({ note, onClose }: { note: NoteSecret; onClose: () => v
           <label className="text-xs font-mono text-base-content/60">Your Note Key</label>
           <div className="bg-base-200/90 rounded-xl p-3 border border-base-300 font-mono text-xs break-all select-all text-primary flex items-center justify-between gap-2">
             <span>
-              tornado-eth-1-{truncateHex(note.privKey, 8)}-{truncateHex(note.blinding, 8)}
+              tornado-eth-0.001-{truncateHex(note.privKey, 8)}-{truncateHex(note.blinding, 8)}
             </span>
             <button
               onClick={copyNoteText}
@@ -566,12 +566,12 @@ function WithdrawPanel({ notes, onNoteSpent }: { notes: NoteSecret[]; onNoteSpen
 
           <div className="space-y-1">
             <label className="text-[11px] font-mono text-base-content/70">
-              Full Secret Note String (`tornado-eth-1-0x...-0x...`)
+              Full Secret Note String (`tornado-eth-0.001-0x...-0x...`)
             </label>
             <input
               type="text"
               className="input input-bordered input-sm font-mono text-xs w-full bg-base-100 rounded-xl text-primary"
-              placeholder="tornado-eth-1-0x...-0x..."
+              placeholder="tornado-eth-0.001-0x...-0x..."
               value={manualNoteString}
               onChange={e => handleNoteStringChange(e.target.value)}
             />

@@ -99,7 +99,7 @@ export const Header = () => {
           <div className="flex flex-col">
             <div className="flex items-center gap-1.5">
               <span className="font-extrabold tracking-wider text-base text-base-content group-hover:text-primary transition-colors">
-                TORNADO<span className="text-primary font-black ml-0.5">ZK</span>
+                MULTI<span className="text-primary font-black ml-0.5">OUT</span>
               </span>
               <span className="badge badge-xs badge-success text-[10px] uppercase font-bold tracking-widest px-1.5 py-0.5">
                 v2.0

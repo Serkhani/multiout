@@ -53,7 +53,7 @@ function handleTransactionError(err: unknown, actionName: string) {
 // Helper to download note as a .txt file (Tornado Cash signature feature)
 function downloadNoteFile(note: NoteSecret) {
   const noteText = `--------------------------------------------------
-TORNADO ZK PRIVACY NOTE
+MULTIOUT PRIVACY NOTE
 --------------------------------------------------
 Denomination: ${formatEth(note.valueWei)}
 Created At: ${new Date(note.createdAt).toLocaleString()}

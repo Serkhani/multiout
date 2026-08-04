@@ -26,7 +26,7 @@ import "./MerkleTreeWithHistory.sol";
 ///     The Merkle tree uses keccak256, not Poseidon2 (hash mismatch documented
 ///     in MerkleTreeWithHistory.sol). This is a development scaffold only.
 contract MixerPool is MerkleTreeWithHistory, ReentrancyGuard {
-    uint256 public constant DENOMINATION = 0.001 ether;
+    uint256 public constant DENOMINATION = 0.01 ether;
 
     IVerifier public immutable verifier;
     mapping(bytes32 => bool) public nullifierHashes;
@@ -54,14 +54,14 @@ contract MixerPool is MerkleTreeWithHistory, ReentrancyGuard {
         emptyOutputCommitment = _emptyOutputCommitment;
     }
 
-    /// @notice Deposit exactly 0.001 ETH and insert its note commitment into the tree.
-    /// @param commitment Must equal note_commitment(0.001 ETH, pubkey, blinding)
+    /// @notice Deposit exactly 0.01 ETH and insert its note commitment into the tree.
+    /// @param commitment Must equal note_commitment(0.01 ETH, pubkey, blinding)
     ///        computed off-chain with the circuit's hash function (Poseidon2).
     ///        Currently accepts any bytes32 because the Merkle tree uses
     ///        keccak placeholder hashing — matching commitment is caller's
     ///        responsibility until hashes are aligned.
     function deposit(bytes32 commitment) external payable {
-        require(msg.value == DENOMINATION, "must deposit exactly 0.001 ETH");
+        require(msg.value == DENOMINATION, "must deposit exactly 0.01 ETH");
         uint32 leafIndex = _insert(commitment);
         emit Deposit(commitment, leafIndex, block.timestamp);
     }

@@ -108,7 +108,7 @@ function PoolStatusHeader() {
           <LockClosedIcon className="w-3.5 h-3.5 text-primary" />
         </div>
         <div className="text-xl font-bold font-mono text-primary mt-1">
-          {denomination ? `${formatEther(denomination)} ETH` : "0.001 ETH"}
+          {denomination ? `${formatEther(denomination)} ETH` : "0.01 ETH"}
         </div>
         <div className="text-[10px] text-base-content/40 mt-1">Fixed Anonymity Set</div>
       </div>
@@ -156,7 +156,7 @@ function BackupNoteModal({ note, onClose }: { note: NoteSecret; onClose: () => v
   const [confirmed, setConfirmed] = useState(false);
 
   const copyNoteText = () => {
-    const text = `tornado-eth-0.001-${note.privKey}-${note.blinding}`;
+    const text = `tornado-eth-0.01-${note.privKey}-${note.blinding}`;
     navigator.clipboard.writeText(text).then(() => {
       setCopied(true);
       notification.success("Note key copied to clipboard!");
@@ -196,7 +196,7 @@ function BackupNoteModal({ note, onClose }: { note: NoteSecret; onClose: () => v
           <label className="text-xs font-mono text-base-content/60">Your Note Key</label>
           <div className="bg-base-200/90 rounded-xl p-3 border border-base-300 font-mono text-xs break-all select-all text-primary flex items-center justify-between gap-2">
             <span>
-              tornado-eth-0.001-{truncateHex(note.privKey, 8)}-{truncateHex(note.blinding, 8)}
+              tornado-eth-0.01-{truncateHex(note.privKey, 8)}-{truncateHex(note.blinding, 8)}
             </span>
             <button
               onClick={copyNoteText}
@@ -248,7 +248,7 @@ function BackupNoteModal({ note, onClose }: { note: NoteSecret; onClose: () => v
 // ─── Deposit Panel ────────────────────────────────────────────────────────────
 
 function DepositPanel({ onNoteCreated }: { onNoteCreated: (note: NoteSecret) => void }) {
-  const [selectedDenom, setSelectedDenom] = useState<string>("0.001");
+  const [selectedDenom, setSelectedDenom] = useState<string>("0.01");
   const [isPending, setIsPending] = useState(false);
   const [createdNote, setCreatedNote] = useState<NoteSecret | null>(null);
   const { address } = useAccount();
@@ -262,11 +262,11 @@ function DepositPanel({ onNoteCreated }: { onNoteCreated: (note: NoteSecret) => 
     }
     setIsPending(true);
     try {
-      const note = await generateNoteAsync(parseEther("0.001"), "deposit");
+      const note = await generateNoteAsync(parseEther("0.01"), "deposit");
       await writeContractAsync({
         functionName: "deposit",
         args: [note.commitment],
-        value: parseEther("0.001"),
+        value: parseEther("0.01"),
       });
       onNoteCreated(note);
       setCreatedNote(note);
@@ -287,9 +287,9 @@ function DepositPanel({ onNoteCreated }: { onNoteCreated: (note: NoteSecret) => 
         <label className="text-xs font-mono text-base-content/60 uppercase tracking-wider">Select Denomination</label>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {[
-            { amount: "0.001", label: "0.001 ETH", active: true, badge: "Active Pool" },
-            { amount: "0.01", label: "0.01 ETH", active: false, badge: "Soon" },
+            { amount: "0.01", label: "0.01 ETH", active: true, badge: "Active Pool" },
             { amount: "0.1", label: "0.1 ETH", active: false, badge: "Soon" },
+            { amount: "0.5", label: "0.5 ETH", active: false, badge: "Soon" },
             { amount: "1.0", label: "1 ETH", active: false, badge: "Soon" },
           ].map(item => (
             <button
@@ -321,7 +321,7 @@ function DepositPanel({ onNoteCreated }: { onNoteCreated: (note: NoteSecret) => 
           <span>Shielded Deposit Mechanics</span>
         </div>
         <p className="leading-relaxed">
-          Depositing 0.001 ETH generates a cryptographic commitment using <strong>Poseidon2 field hashing</strong>. The
+          Depositing 0.01 ETH generates a cryptographic commitment using <strong>Poseidon2 field hashing</strong>. The
           private note is stored strictly in your browser.
         </p>
       </div>
@@ -359,7 +359,7 @@ function WithdrawPanel({ notes, onNoteSpent }: { notes: NoteSecret[]; onNoteSpen
   const [manualPrivKey, setManualPrivKey] = useState("");
   const [manualBlinding, setManualBlinding] = useState("");
   const [manualCommitment, setManualCommitment] = useState("");
-  const [manualValueEth, setManualValueEth] = useState("0.001");
+  const [manualValueEth, setManualValueEth] = useState("0.01");
   const [recipient, setRecipient] = useState("");
   const [relayerAddress, setRelayerAddress] = useState("");
   const [relayerFeeEth, setRelayerFeeEth] = useState("");
@@ -378,12 +378,12 @@ function WithdrawPanel({ notes, onNoteSpent }: { notes: NoteSecret[]; onNoteSpen
   const fillInvalidNotePreset = () => {
     setSelectedNoteId("manual");
     setManualNoteString(
-      "tornado-eth-0.001-0x1111111111111111111111111111111111111111111111111111111111111111-0x2222222222222222222222222222222222222222222222222222222222222222",
+      "tornado-eth-0.01-0x1111111111111111111111111111111111111111111111111111111111111111-0x2222222222222222222222222222222222222222222222222222222222222222",
     );
     setManualPrivKey("0x1111111111111111111111111111111111111111111111111111111111111111");
     setManualBlinding("0x2222222222222222222222222222222222222222222222222222222222222222");
     setManualCommitment("0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef");
-    setManualValueEth("0.001");
+    setManualValueEth("0.01");
     notification.info("Invalid note parameters populated! Click Withdraw to test on-chain revert.");
   };
 
@@ -426,7 +426,7 @@ function WithdrawPanel({ notes, onNoteSpent }: { notes: NoteSecret[]; onNoteSpen
       }
       privKey = manualPrivKey as `0x${string}`;
       blinding = manualBlinding as `0x${string}`;
-      noteValueWei = parseEther(manualValueEth || "0.001");
+      noteValueWei = parseEther(manualValueEth || "0.01");
       const pubkey = await pubkeyFromPrivKey(privKey);
       commitment = manualCommitment
         ? (manualCommitment as `0x${string}`)
@@ -566,12 +566,12 @@ function WithdrawPanel({ notes, onNoteSpent }: { notes: NoteSecret[]; onNoteSpen
 
           <div className="space-y-1">
             <label className="text-[11px] font-mono text-base-content/70">
-              Full Secret Note String (`tornado-eth-0.001-0x...-0x...`)
+              Full Secret Note String (`tornado-eth-0.01-0x...-0x...`)
             </label>
             <input
               type="text"
               className="input input-bordered input-sm font-mono text-xs w-full bg-base-100 rounded-xl text-primary"
-              placeholder="tornado-eth-0.001-0x...-0x..."
+              placeholder="tornado-eth-0.01-0x...-0x..."
               value={manualNoteString}
               onChange={e => handleNoteStringChange(e.target.value)}
             />
@@ -651,7 +651,7 @@ function WithdrawPanel({ notes, onNoteSpent }: { notes: NoteSecret[]; onNoteSpen
             id="withdraw-relayer-fee"
             type="number"
             className="input input-bordered input-sm text-xs w-full bg-base-200 rounded-xl"
-            placeholder="Relayer fee in ETH (e.g. 0.005)"
+            placeholder="Relayer fee in ETH (e.g. 0.001)"
             value={relayerFeeEth}
             onChange={e => setRelayerFeeEth(e.target.value)}
             min="0"
@@ -666,7 +666,7 @@ function WithdrawPanel({ notes, onNoteSpent }: { notes: NoteSecret[]; onNoteSpen
           <div className="flex justify-between text-base-content/60">
             <span>Note Value:</span>
             <span className="text-base-content font-bold">
-              {formatEth(selectedNote ? selectedNote.valueWei : parseEther(manualValueEth || "0.001"))}
+              {formatEth(selectedNote ? selectedNote.valueWei : parseEther(manualValueEth || "0.01"))}
             </span>
           </div>
           <div className="flex justify-between text-base-content/60">
@@ -678,10 +678,10 @@ function WithdrawPanel({ notes, onNoteSpent }: { notes: NoteSecret[]; onNoteSpen
             <span className="text-success glow-mint-sm">
               {relayerFeeEth
                 ? formatEth(
-                    (selectedNote ? selectedNote.valueWei : parseEther(manualValueEth || "0.001")) -
+                    (selectedNote ? selectedNote.valueWei : parseEther(manualValueEth || "0.01")) -
                       parseEther(relayerFeeEth || "0"),
                   )
-                : formatEth(selectedNote ? selectedNote.valueWei : parseEther(manualValueEth || "0.001"))}
+                : formatEth(selectedNote ? selectedNote.valueWei : parseEther(manualValueEth || "0.01"))}
             </span>
           </div>
         </div>
@@ -727,12 +727,12 @@ function SplitPanel({
 
   const { writeContractAsync } = useScaffoldWriteContract({ contractName: "MixerPool" });
 
-  const unspentNotes = notes.filter(n => !n.spent && n.valueWei === parseEther("0.001"));
+  const unspentNotes = notes.filter(n => !n.spent && n.valueWei === parseEther("0.01"));
   const selectedNote = unspentNotes.find(n => n.id === selectedNoteId);
 
   const handleSplit = async () => {
     if (!selectedNote) {
-      notification.error("Select a 0.001 ETH note to split.");
+      notification.error("Select a 0.01 ETH note to split.");
       return;
     }
     if (!lastRoot) {
@@ -742,8 +742,8 @@ function SplitPanel({
 
     setIsPending(true);
     try {
-      const out1 = await generateNoteAsync(parseEther("0.0005"), "split out 1");
-      const out2 = await generateNoteAsync(parseEther("0.0005"), "split out 2");
+      const out1 = await generateNoteAsync(parseEther("0.005"), "split out 1");
+      const out2 = await generateNoteAsync(parseEther("0.005"), "split out 2");
 
       notification.info("Generating ZK proof client-side (Barretenberg WASM)...");
 
@@ -788,7 +788,7 @@ function SplitPanel({
       onNoteSpent(selectedNote.id);
       onNotesCreated(out1, out2);
       setSelectedNoteId("");
-      notification.success("Split verified on-chain! Two 0.0005 ETH notes saved to your wallet.");
+      notification.success("Split verified on-chain! Two 0.005 ETH notes saved to your wallet.");
     } catch (err: unknown) {
       handleTransactionError(err, "Split");
     } finally {
@@ -800,7 +800,7 @@ function SplitPanel({
     <div className="space-y-5">
       <div className="space-y-1.5">
         <label className="text-xs font-mono text-base-content/60 uppercase tracking-wider">
-          Select 0.001 ETH Note to Split
+          Select 0.01 ETH Note to Split
         </label>
         <select
           id="split-note-select"
@@ -808,7 +808,7 @@ function SplitPanel({
           value={selectedNoteId}
           onChange={e => setSelectedNoteId(e.target.value)}
         >
-          <option value="">— Select a 0.001 ETH note —</option>
+          <option value="">— Select a 0.01 ETH note —</option>
           {unspentNotes.map(n => (
             <option key={n.id} value={n.id}>
               {truncateHex(n.nullifierHash, 8)} — {formatEth(n.valueWei)} {n.label ? `(${n.label})` : ""}
@@ -820,17 +820,17 @@ function SplitPanel({
       {/* Visual Diagram */}
       <div className="cyber-card-subtle rounded-2xl p-4 border border-base-300/80 flex items-center justify-between text-center gap-2">
         <div className="flex-1 bg-base-100 rounded-xl p-3 border border-base-300">
-          <div className="text-xs font-mono text-primary font-bold">1.0 ETH</div>
+          <div className="text-xs font-mono text-primary font-bold">0.01 ETH</div>
           <div className="text-[10px] text-base-content/50">Shielded Input</div>
         </div>
         <div className="text-secondary font-bold text-lg">➔</div>
         <div className="flex-1 bg-base-100 rounded-xl p-3 border border-base-300">
-          <div className="text-xs font-mono text-secondary font-bold">0.5 ETH</div>
+          <div className="text-xs font-mono text-secondary font-bold">0.005 ETH</div>
           <div className="text-[10px] text-base-content/50">Voucher 1</div>
         </div>
         <div className="text-base-content/40 font-bold">+</div>
         <div className="flex-1 bg-base-100 rounded-xl p-3 border border-base-300">
-          <div className="text-xs font-mono text-secondary font-bold">0.5 ETH</div>
+          <div className="text-xs font-mono text-secondary font-bold">0.005 ETH</div>
           <div className="text-[10px] text-base-content/50">Voucher 2</div>
         </div>
       </div>
@@ -841,7 +841,7 @@ function SplitPanel({
         onClick={handleSplit}
         disabled={isPending || !selectedNote}
       >
-        {isPending ? "Generating ZK Split Proof…" : "Split 1 ETH → 2 × 0.5 ETH"}
+        {isPending ? "Generating ZK Split Proof…" : "Split 0.01 ETH → 2 × 0.005 ETH"}
       </button>
     </div>
   );

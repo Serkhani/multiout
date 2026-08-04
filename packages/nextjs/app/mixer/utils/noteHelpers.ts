@@ -23,6 +23,7 @@ export type NoteSecret = {
   spent: boolean;
   createdAt: number; // unix ms
   label?: string; // optional human label ("deposit", "split out 1", etc.)
+  leafIndex?: number;
 };
 
 const BN254_MODULUS = 21888242871839275222246405745257275088548364400416034343698204186575808495617n;

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useMixerNotes } from "./hooks/useMixerNotes";
+import { computePoseidonMerkleProof } from "./utils/merkleTree";
 import {
   EMPTY_OUTPUT_COMMITMENT,
   type NoteSecret,
@@ -387,19 +388,21 @@ function WithdrawPanel({ notes, onNoteSpent }: { notes: NoteSecret[]; onNoteSpen
     try {
       notification.info("Generating Barretenberg UltraHonk ZK proof client-side...");
 
+      const merkleProof = await computePoseidonMerkleProof(selectedNote.commitment, selectedNote.leafIndex ?? 0);
+
       const { proof } = await generateMixerProof({
         privKey: selectedNote.privKey,
         inValue: selectedNote.valueWei,
         inBlinding: selectedNote.blinding,
-        pathElements: [],
-        pathIndex: [],
+        pathElements: merkleProof.pathElements,
+        pathIndex: merkleProof.pathIndex,
         outPubkey1: "0x0000000000000000000000000000000000000000000000000000000000000000",
         outBlinding1: "0x0000000000000000000000000000000000000000000000000000000000000000",
         outValue1: 0n,
         outPubkey2: "0x0000000000000000000000000000000000000000000000000000000000000000",
         outBlinding2: "0x0000000000000000000000000000000000000000000000000000000000000000",
         outValue2: 0n,
-        root: lastRoot as `0x${string}`,
+        root: merkleProof.root,
         nullifierHash: selectedNote.nullifierHash,
         externalRecipient: recipient as `0x${string}`,
         externalAmount,
@@ -412,7 +415,7 @@ function WithdrawPanel({ notes, onNoteSpent }: { notes: NoteSecret[]; onNoteSpen
         functionName: "executeProof",
         args: [
           proof,
-          lastRoot,
+          merkleProof.root,
           selectedNote.nullifierHash,
           recipient as `0x${string}`,
           externalAmount,
@@ -582,19 +585,21 @@ function SplitPanel({
 
       notification.info("Generating ZK proof client-side (Barretenberg WASM)...");
 
+      const merkleProof = await computePoseidonMerkleProof(selectedNote.commitment, selectedNote.leafIndex ?? 0);
+
       const { proof } = await generateMixerProof({
         privKey: selectedNote.privKey,
         inValue: selectedNote.valueWei,
         inBlinding: selectedNote.blinding,
-        pathElements: [],
-        pathIndex: [],
+        pathElements: merkleProof.pathElements,
+        pathIndex: merkleProof.pathIndex,
         outPubkey1: out1.pubkey,
         outBlinding1: out1.blinding,
         outValue1: out1.valueWei,
         outPubkey2: out2.pubkey,
         outBlinding2: out2.blinding,
         outValue2: out2.valueWei,
-        root: lastRoot as `0x${string}`,
+        root: merkleProof.root,
         nullifierHash: selectedNote.nullifierHash,
         externalRecipient: "0x0000000000000000000000000000000000000000",
         externalAmount: 0n,
@@ -607,7 +612,7 @@ function SplitPanel({
         functionName: "executeProof",
         args: [
           proof,
-          lastRoot,
+          merkleProof.root,
           selectedNote.nullifierHash,
           "0x0000000000000000000000000000000000000000",
           0n,

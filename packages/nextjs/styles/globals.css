@@ -16,26 +16,26 @@
 @plugin "daisyui/theme" {
   name: "light";
 
-  --color-primary: #93bbfb;
-  --color-primary-content: #212638;
-  --color-secondary: #dae8ff;
-  --color-secondary-content: #212638;
-  --color-accent: #93bbfb;
-  --color-accent-content: #212638;
-  --color-neutral: #212638;
+  --color-primary: #39d39f;
+  --color-primary-content: #090c10;
+  --color-secondary: #00e5ff;
+  --color-secondary-content: #090c10;
+  --color-accent: #39d39f;
+  --color-accent-content: #090c10;
+  --color-neutral: #171f2a;
   --color-neutral-content: #ffffff;
   --color-base-100: #ffffff;
-  --color-base-200: #f4f8ff;
-  --color-base-300: #dae8ff;
-  --color-base-content: #212638;
-  --color-info: #93bbfb;
-  --color-success: #34eeb6;
-  --color-warning: #ffcf72;
-  --color-error: #ff8863;
+  --color-base-200: #f1f5f9;
+  --color-base-300: #e2e8f0;
+  --color-base-content: #0f172a;
+  --color-info: #38bdf8;
+  --color-success: #39d39f;
+  --color-warning: #fbbf24;
+  --color-error: #f87171;
 
-  --radius-field: 0rem;
-  --radius-box: 0rem;
-  --radius-selector: 0rem;
+  --radius-field: 0.75rem;
+  --radius-box: 1.25rem;
+  --radius-selector: 0.75rem;
 
   --tt-tailw: 6px;
 }
@@ -43,54 +43,50 @@
 @plugin "daisyui/theme" {
   name: "dark";
 
-  --color-primary: #212638;
-  --color-primary-content: #f9fbff;
-  --color-secondary: #323f61;
-  --color-secondary-content: #f9fbff;
-  --color-accent: #4969a6;
-  --color-accent-content: #f9fbff;
-  --color-neutral: #f9fbff;
-  --color-neutral-content: #385183;
-  --color-base-100: #385183;
-  --color-base-200: #2a3655;
-  --color-base-300: #212638;
-  --color-base-content: #f9fbff;
-  --color-info: #385183;
-  --color-success: #34eeb6;
-  --color-warning: #ffcf72;
-  --color-error: #ff8863;
+  --color-primary: #39d39f;
+  --color-primary-content: #070a0e;
+  --color-secondary: #00e5ff;
+  --color-secondary-content: #070a0e;
+  --color-accent: #39d39f;
+  --color-accent-content: #070a0e;
+  --color-neutral: #0e141d;
+  --color-neutral-content: #e2e8f0;
+  --color-base-100: #161e2b;
+  --color-base-200: #0b0f17;
+  --color-base-300: #212c3d;
+  --color-base-content: #e2e8f0;
+  --color-info: #38bdf8;
+  --color-success: #39d39f;
+  --color-warning: #fbbf24;
+  --color-error: #f87171;
 
-  --radius-field: 0rem;
-  --radius-box: 0rem;
-  --radius-selector: 0rem;
+  --radius-field: 0.75rem;
+  --radius-box: 1.25rem;
+  --radius-selector: 0.75rem;
 
   --tt-tailw: 6px;
   --tt-bg: var(--color-primary);
 }
 
-/*
-  The default border color has changed to `currentColor` in Tailwind CSS v4,
-  so we've added these compatibility styles to make sure everything still
-  looks the same as it did with Tailwind CSS v3.
-
-  If we ever want to remove these styles, we need to add an explicit border
-  color utility to any element that depends on these defaults.
-*/
 @layer base {
   *,
   ::after,
   ::before,
   ::backdrop,
   ::file-selector-button {
-    border-color: var(--color-gray-200, currentColor);
+    border-color: var(--color-base-300, currentColor);
   }
 
   p {
-    margin: 1rem 0;
+    margin: 0.75rem 0;
   }
 
   body {
     min-height: 100vh;
+    background-color: var(--color-base-200);
+    background-image:
+      radial-gradient(circle at 50% 0%, rgba(57, 211, 159, 0.08) 0%, transparent 60%),
+      radial-gradient(circle at 100% 100%, rgba(0, 229, 255, 0.04) 0%, transparent 40%);
   }
 
   h1,
@@ -98,7 +94,7 @@
   h3,
   h4 {
     margin-bottom: 0.5rem;
-    line-height: 1;
+    line-height: 1.2;
   }
 }
 
@@ -107,8 +103,48 @@
   background: var(--color-base-200);
 }
 
+.glow-mint {
+  box-shadow: 0 0 20px -2px rgba(57, 211, 159, 0.35);
+}
+
+.glow-mint-sm {
+  box-shadow: 0 0 10px -1px rgba(57, 211, 159, 0.25);
+}
+
+.glow-border {
+  border-color: rgba(57, 211, 159, 0.4) !important;
+  box-shadow: inset 0 0 10px rgba(57, 211, 159, 0.08);
+}
+
+.cyber-card {
+  background: rgba(22, 30, 43, 0.85);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.5);
+}
+
+.cyber-card-subtle {
+  background: rgba(14, 20, 29, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.btn-cyber-primary {
+  background-color: #39d39f;
+  color: #070a0e;
+  font-weight: 700;
+  border: none;
+  transition: all 0.2s ease-in-out;
+}
+
+.btn-cyber-primary:hover {
+  background-color: #45e3ab;
+  box-shadow: 0 0 18px rgba(57, 211, 159, 0.5);
+  transform: translateY(-1px);
+}
+
 .btn {
   box-shadow: none;
+  border-radius: 0.75rem;
 }
 
 .link {

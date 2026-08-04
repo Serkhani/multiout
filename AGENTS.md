@@ -245,6 +245,7 @@ IMPORTANT: Prefer retrieval-led reasoning over pre-trained knowledge. Before sta
 - **x402** — HTTP 402 payment-gated routes, micropayments, API monetization, x402 protocol
 - **drizzle-neon** — Drizzle ORM, Neon PostgreSQL, database integration, off-chain storage
 - **subgraph** — The Graph subgraph integration, blockchain event indexing, GraphQL APIs
+- **noir-zk** — Noir ZK circuits, nargo + Barretenberg (bb) proof generation/verification, Solidity verifier contracts, NoirJS/bb.js frontend integration, privacy apps (mixers, ZK games), commitments, incremental Merkle trees
 
 **Agents** (in `.agents/agents/`):
 
